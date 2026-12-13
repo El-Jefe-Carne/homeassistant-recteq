@@ -138,12 +138,45 @@ BULLSEYE_DELUXE_DPS = [
     (108, "binary_sensor", "error_3", "Error 3", {"device_class": "problem"}),
 ]
 
+# ── Deck Boss 900 / E-series 1300 DP map ───────────────────────────────────
+# Both report product id js3ouva4uggbifzo. Map first worked out by @skirider
+# on an E-series 1300; confirmed live on a Deck Boss 900 on 2026-12-12
+# (protocol 3.5) during a cook:
+#   {'1': True, '101': 325, '102': 325, '103': 177, '104': 140, '105': 35,
+#    '106': 0, '107': False, '108': False, '109': False}
+# 101-104 tracked the controller display, and 103/104 read 0 with the probe
+# unplugged. 105 matched the controller's min feed rate (35%) and 106 its temp
+# calibration (°F). 1 drops to False as soon as shutdown starts, before
+# cooldown ends.
+# 107-109 are the controller's error codes, each confirmed by triggering it:
+# 107 power failure (ER1), 108 ignition failure (ER2), 109 temp probe / RTD
+# failure (ER3). All three stay on until cleared on the controller.
+DECK_BOSS_900_DPS = [
+    (1, "switch", "power", "Power", {}),
+    (101, "number", "setpoint", "Setpoint",
+     {"min": 180, "max": 700, "step": 5, "unit": "°F", "icon": "mdi:thermometer-chevron-up"}),
+    (102, "sensor", "pit_temp", "Pit Temp",
+     {"unit": "°F", "device_class": "temperature"}),
+    (103, "sensor", "probe_a", "Probe A",
+     {"unit": "°F", "device_class": "temperature", "zero_is_unplugged": True}),
+    (104, "sensor", "probe_b", "Probe B",
+     {"unit": "°F", "device_class": "temperature", "zero_is_unplugged": True}),
+    (105, "number", "min_feed", "Min Feed Rate",
+     {"min": 5, "max": 250, "step": 5, "unit": "%"}),
+    (106, "number", "calibration", "Temp Calibration",
+     {"min": -25, "max": 25, "step": 1, "unit": "°F"}),
+    (107, "binary_sensor", "power_failure", "Power Failure (ER1)", {"device_class": "problem"}),
+    (108, "binary_sensor", "ignite_failure", "Ignition Failure (ER2)", {"device_class": "problem"}),
+    (109, "binary_sensor", "probe_failure", "Temp Probe Failure (ER3)", {"device_class": "problem"}),
+]
+
 # Product ID → DP map (cloud API tells us which model we're talking to).
 # When new RecTeq models surface, add their DUALFIRE_DPS-equivalent here.
 DUALFIRE_PRODUCT_ID = "q5utybemjsoh72nx"
 PRODUCT_DP_MAPS = {
     DUALFIRE_PRODUCT_ID: DUALFIRE_DPS,       # DualFire 2000
     "fasfaumc9mykaws3": BULLSEYE_DELUXE_DPS,  # RT-B380X Bullseye Deluxe
+    "js3ouva4uggbifzo": DECK_BOSS_900_DPS,    # Deck Boss 900, E-series 1300
 }
 
 
