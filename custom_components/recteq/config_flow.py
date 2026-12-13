@@ -83,7 +83,14 @@ class RecTeqConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 supported = [d for d in devices if d.product_id in PRODUCT_DP_MAPS]
                 if not supported:
-                    return self.async_abort(reason="no_supported_devices")
+                    found = ", ".join(
+                        f"{d.name or 'RecTeq'} ({d.product_id})" for d in devices
+                    ) or "none"
+                    _LOGGER.warning("No supported RecTeq grills; found: %s", found)
+                    return self.async_abort(
+                        reason="no_supported_devices",
+                        description_placeholders={"devices": found},
+                    )
                 self._supported = supported
                 if len(supported) == 1:
                     self._chosen = supported[0]

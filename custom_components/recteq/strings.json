@@ -33,7 +33,7 @@
     },
     "abort": {
       "already_configured": "This grill is already set up.",
-      "no_supported_devices": "No supported RecTeq grills on this account."
+      "no_supported_devices": "No supported RecTeq grills on this account. Found: {devices}. To request support, open an issue on the integration's GitHub page with this product id."
     }
   }
 }
