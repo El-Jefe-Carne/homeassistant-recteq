@@ -28,9 +28,10 @@ from .const import (
     CONF_HOST,
     CONF_LOCAL_KEY,
     CONF_PRODUCT_ID,
+    CONF_PROTOCOL_VERSION,
     DOMAIN,
     LOCAL_PORT,
-    PROTOCOL_VERSION,
+    PROTOCOL_VERSIONS,
     PRODUCT_DP_MAPS,
 )
 from .oem_api import (
@@ -38,6 +39,7 @@ from .oem_api import (
     OemApiClient,
     OemApiError,
     OemAuthError,
+    detect_protocol_version,
     discover_lan_ip,
     probe_lan_ip,
 )
@@ -118,19 +120,22 @@ class RecTeqConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
 
         ip = await discover_lan_ip(self._chosen.dev_id, timeout=4.0)
+        # The local key is needed both for the TCP probe and for protocol
+        # detection (fetched in step 1 via get_device), so make sure we have it.
+        if not self._chosen.local_key:
+            self._chosen = await self._client.get_device(self._chosen.dev_id)
         if not ip:
-            # UDP broadcasts can be dropped (Docker bridge, firewall); try a
-            # TCP probe of the local /24 before asking the user for the IP.
-            # The grill needs its local key to come up on the LAN (fetched
-            # in step 1 via get_device), so make sure we have it.
-            if not self._chosen.local_key:
-                self._chosen = await self._client.get_device(self._chosen.dev_id)
+            # UDP broadcasts can be dropped (Docker bridge, firewall, the grill
+            # on another subnet/VLAN); try a TCP probe of the local /24 before
+            # asking the user for the IP.
             ip = await probe_lan_ip(
                 self._chosen.dev_id, self._chosen.local_key,
-                version=PROTOCOL_VERSION, port=LOCAL_PORT,
+                versions=PROTOCOL_VERSIONS, port=LOCAL_PORT,
             )
         if ip:
-            return self._create(ip)
+            version = await self._detect(ip)
+            if version:
+                return self._create(ip, version)
         return await self.async_step_manual_ip()
 
     async def async_step_manual_ip(
@@ -142,7 +147,10 @@ class RecTeqConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if not ip or any(c not in "0123456789." for c in ip):
                 errors[CONF_HOST] = "invalid_host"
             else:
-                return self._create(ip)
+                version = await self._detect(ip)
+                if version:
+                    return self._create(ip, version)
+                errors["base"] = "grill_unreachable"
 
         schema = vol.Schema({vol.Required(CONF_HOST): str})
         return self.async_show_form(
@@ -154,7 +162,13 @@ class RecTeqConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     # ── Finalize ────────────────────────────────────────────────────────
 
-    def _create(self, ip: str) -> FlowResult:
+    async def _detect(self, ip: str) -> float | None:
+        return await detect_protocol_version(
+            self._chosen.dev_id, ip, self._chosen.local_key,
+            versions=PROTOCOL_VERSIONS, port=LOCAL_PORT,
+        )
+
+    def _create(self, ip: str, version: float) -> FlowResult:
         d = self._chosen
         return self.async_create_entry(
             title=d.name or "RecTeq",
@@ -166,5 +180,6 @@ class RecTeqConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_HOST: ip,
                 CONF_DEVICE_NAME: d.name or "RecTeq",
                 CONF_PRODUCT_ID: d.product_id,
+                CONF_PROTOCOL_VERSION: version,
             },
         )

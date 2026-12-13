@@ -51,7 +51,10 @@ SIGN_WHITELIST = {
 }
 
 # ── Local Tuya protocol ────────────────────────────────────────────────────
+# Default for entries created before the version was detected and stored.
 PROTOCOL_VERSION = 3.4
+# Tried in order at setup; 3.4 first because most supported grills use it.
+PROTOCOL_VERSIONS = (3.4, 3.5, 3.3)
 DEFAULT_SCAN_INTERVAL = 1  # seconds — the BBQ posts updates this often
 LOCAL_PORT = 6668
 
@@ -63,6 +66,7 @@ CONF_LOCAL_KEY = "local_key"
 CONF_HOST = "host"
 CONF_DEVICE_NAME = "device_name"
 CONF_PRODUCT_ID = "product_id"
+CONF_PROTOCOL_VERSION = "protocol_version"
 
 # ── DualFire 2000 DP map ───────────────────────────────────────────────────
 # DP -> entity descriptor. Used by every platform module. New RecTeq models
@@ -147,5 +151,10 @@ def dp_map_for(entry_data: dict) -> list:
     """DP map for a config entry. Entries created before the product id was
     stored are all DualFire 2000s (the only model supported then)."""
     return PRODUCT_DP_MAPS.get(entry_data.get(CONF_PRODUCT_ID), DUALFIRE_DPS)
+
+
+def protocol_version_for(entry_data: dict) -> float:
+    """Protocol stored at setup; older entries were all 3.4."""
+    return entry_data.get(CONF_PROTOCOL_VERSION, PROTOCOL_VERSION)
 
 PLATFORMS = ["switch", "sensor", "number", "binary_sensor"]

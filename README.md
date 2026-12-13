@@ -42,7 +42,7 @@ Copy `custom_components/recteq/` into your HA config dir's `custom_components/`,
 
 ## How the auth works (short version)
 
-The integration logs in to RecTeq's branded Tuya OEM API (`a1.tuyaus.com`) with your credentials, then calls `tuya.m.location.list` to enumerate your homes and `tuya.m.my.group.device.list` (with `gid` as a URL param) to enumerate the devices in each home — that's where each grill's `localKey` comes from. From that point on, all communication is direct over your LAN using Tuya's 3.4 protocol. The cloud is only contacted again if the localKey rotates (rare; the integration auto-detects and silently refreshes).
+The integration logs in to RecTeq's branded Tuya OEM API (`a1.tuyaus.com`) with your credentials, then calls `tuya.m.location.list` to enumerate your homes and `tuya.m.my.group.device.list` (with `gid` as a URL param) to enumerate the devices in each home — that's where each grill's `localKey` comes from. From that point on, all communication is direct over your LAN using Tuya's 3.3, 3.4 or 3.5 protocol (detected at setup; newer RecTeq firmware uses 3.5). The cloud is only contacted again if the localKey rotates (rare; the integration auto-detects and silently refreshes).
 
 The OEM API client ID, app secret, and signing keys are constants extracted from the official RecTeq Android app — they are app-level identifiers, not user secrets, and are baked into this integration so the user only ever needs their own account credentials.
 
@@ -60,9 +60,9 @@ Adding a new model is a small PR — append a DP map to `const.PRODUCT_DP_MAPS`.
 
 ## Local-only requirements
 
-- Grill on the same LAN as Home Assistant (no VLAN isolation between them)
+- Home Assistant must be able to reach the grill on TCP port 6668. A separate subnet or IoT VLAN is fine as long as it's routed; you'll just enter the grill's IP by hand during setup (discovery can't cross subnets)
 - Outbound HTTPS to `a1.tuyaus.com` from HA, **only** at config time and for occasional key refresh — runtime is 100% local
-- UDP discovery on ports 6666–6667 from the grill (it broadcasts every few seconds; the integration auto-detects the IP)
+- For automatic IP discovery: UDP broadcasts on ports 6666–6667 from the grill (same subnet only)
 
 ## License
 
